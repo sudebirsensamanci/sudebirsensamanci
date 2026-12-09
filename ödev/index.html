@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNA Dizi Analizi — GC Oranı ve Hamming Benzerliği</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <div>
+        <div class="hero-top-row">
+          <span class="hero-badge">Biyolojide Yapay Zeka • Vize Ödevi</span>
+          <span class="student-badge">Öğrenci: Sude Birsen SAMANCI • No: 03200321030</span>
+        </div>
+        <h1>Rastgele DNA Dizisi Üretimi, GC Oranı ve Hamming Benzerlik Analizi</h1>
+        <p>
+          Bu etkileşimli biyoinformatik aracı; 10 adet rastgele DNA dizisi üretir, her dizinin
+          nükleotid bileşimini ve <strong>GC / AT oranlarını</strong> hesaplar, tüm dizi çiftleri
+          arasındaki <strong>Hamming uzaklığı (d<sub>H</sub>)</strong> ve <strong>Hamming benzerlik skorunu (%)</strong>
+          renkli grafikler ve tablolar halinde sunar.
+        </p>
+      </div>
+      <div class="dna-legend">
+        <span class="base-pill"><span class="base-dot" style="background: var(--base-a)"></span>A — Adenin</span>
+        <span class="base-pill"><span class="base-dot" style="background: var(--base-t)"></span>T — Timin</span>
+        <span class="base-pill"><span class="base-dot" style="background: var(--base-g)"></span>G — Guanin</span>
+        <span class="base-pill"><span class="base-dot" style="background: var(--base-c)"></span>C — Sitozin</span>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="controls" aria-label="Parametre Kontrolleri">
+      <div class="control-group">
+        <label for="seqLength">Dizi Uzunluğu (bp)</label>
+        <input id="seqLength" type="number" min="10" max="200" step="5" value="50" />
+      </div>
+      <div class="control-group">
+        <label for="seedInput">Rastgele Seed</label>
+        <input id="seedInput" type="number" value="2026" />
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" id="btnRandom" type="button">Yeni Rastgele Diziler Üret</button>
+        <button class="btn-secondary" id="btnApply" type="button">Seed ile Yeniden Hesapla</button>
+        <button class="btn-secondary" id="btnDefault" type="button">Varsayılan (Seed: 2026)</button>
+        <button class="btn-success" id="btnCsv" type="button">Sonuçları CSV İndir</button>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Charts Row -->
+    <section class="charts-grid">
+      <div class="section" style="margin-bottom: 0;">
+        <div class="section-header">
+          <div>
+            <div class="section-title">1. DNA Dizilerinin GC (%) ve AT (%) Oranları</div>
+            <div class="section-subtitle">Kesikli çizgi 10 dizinin ortalama GC oranını gösterir</div>
+          </div>
+          <button class="btn-secondary" id="dlGcPng" type="button">PNG İndir</button>
+        </div>
+        <div class="chart-box">
+          <canvas id="gcChart" width="660" height="380"></canvas>
+        </div>
+      </div>
+
+      <div class="section" style="margin-bottom: 0;">
+        <div class="section-header">
+          <div>
+            <div class="section-title">2. Nükleotid Bileşimi Dağılımı (A, T, G, C)</div>
+            <div class="section-subtitle">Her dizideki bazların yüzdesel dağılımı (%)</div>
+          </div>
+          <button class="btn-secondary" id="dlBasePng" type="button">PNG İndir</button>
+        </div>
+        <div class="chart-box">
+          <canvas id="baseChart" width="660" height="380"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Heatmap Section -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">3. 10 × 10 Hamming Benzerlik Isı Haritası (Heatmap)</div>
+          <div class="section-subtitle">Hücrelerin üzerine gelerek benzerlik (%) ve Hamming uzaklığını (d<sub>H</sub>) inceleyebilirsiniz</div>
+        </div>
+        <button class="btn-secondary" id="dlHeatmapPng" type="button">Heatmap PNG İndir</button>
+      </div>
+      <div class="chart-box" style="max-width: 820px; margin: 0 auto;">
+        <canvas id="heatmapChart" width="780" height="600"></canvas>
+      </div>
+    </section>
+
+    <!-- Table 1: Sequence & GC Table -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">4. Üretilen 10 DNA Dizisi ve GC Oranı Tablosu</div>
+          <div class="section-subtitle">Baz sayımları, GC oranı (%) ve AT oranı (%) değerleri</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="seqTable">
+          <thead>
+            <tr>
+              <th>Dizi ID</th>
+              <th style="text-align:left;">DNA Dizisi (5' → 3')</th>
+              <th>Uzunluk</th>
+              <th>A</th>
+              <th>T</th>
+              <th>G</th>
+              <th>C</th>
+              <th>G+C</th>
+              <th>GC Oranı (%)</th>
+              <th>AT Oranı (%)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Table 2: Hamming Matrix Table -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">5. Çiftli (Pairwise) Hamming Benzerlik ve Uzaklık Matrisi</div>
+          <div class="section-subtitle">Tablodaki herhangi bir hücreye tıklayarak baz-baz hizalamayı aşağıda görebilirsiniz</div>
+        </div>
+        <div class="toggle-group" role="group" aria-label="Matris Görünüm Modu">
+          <button class="toggle-btn active" data-mode="sim" type="button">Benzerlik (%)</button>
+          <button class="toggle-btn" data-mode="dist" type="button">Uzaklık (d<sub>H</sub>)</button>
+          <button class="toggle-btn" data-mode="both" type="button">Her İkisi</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="matrixTable"></table>
+      </div>
+    </section>
+
+    <!-- Pairwise Alignment Inspector -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">6. İkili Baz-Baz Hizalama Karşılaştırıcısı</div>
+          <div class="section-subtitle">Seçilen iki DNA dizisinin pozisyon bazında eşleşme (|) ve farklılık (×) analizi</div>
+        </div>
+      </div>
+      <div class="alignment-controls">
+        <div class="control-group">
+          <label for="selSeqA">1. Dizi</label>
+          <select id="selSeqA"></select>
+        </div>
+        <div class="control-group">
+          <label for="selSeqB">2. Dizi</label>
+          <select id="selSeqB"></select>
+        </div>
+        <div id="alignStats" style="margin-top: 18px; font-size: 14px; color: #cbd5e1;"></div>
+      </div>
+      <div class="alignment-box" id="alignmentBox"></div>
+    </section>
+
+    <!-- Formulas Summary -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">7. Kullanılan Matematiksel Formüller</div>
+          <div class="section-subtitle">Biyoinformatik hesaplamalarda kullanılan temel denklemler</div>
+        </div>
+      </div>
+      <div class="formula-grid">
+        <div class="formula-card">
+          <h3>GC Oranı (GC Content)</h3>
+          <div class="formula-math">GC(%) = ((N<sub>G</sub> + N<sub>C</sub>) / L) × 100</div>
+          <p>Dizideki Guanin (G) ve Sitozin (C) bazlarının toplam dizi uzunluğuna (L) oranının yüzdelik ifadesidir. DNA termal kararlılığı ile doğrudan ilişkilidir.</p>
+        </div>
+        <div class="formula-card">
+          <h3>Hamming Uzaklığı (d<sub>H</sub>)</h3>
+          <div class="formula-math">d<sub>H</sub>(S<sub>i</sub>, S<sub>j</sub>) = Σ<sub>k=1..L</sub> I(S<sub>i,k</sub> ≠ S<sub>j,k</sub>)</div>
+          <p>Eşit uzunluktaki iki DNA dizisinin aynı indekslerindeki farklı nükleotidlerin sayısını verir. Farklı pozisyon sayısı arttıkça uzaklık büyür.</p>
+        </div>
+        <div class="formula-card">
+          <h3>Hamming Benzerlik Skoru (S<sub>H</sub>)</h3>
+          <div class="formula-math">S<sub>H</sub>(S<sub>i</sub>, S<sub>j</sub>) = (1 − d<sub>H</sub>(S<sub>i</sub>, S<sub>j</sub>) / L) × 100</div>
+          <p>İki dizinin aynı pozisyonlarda eşleşen bazlarının yüzdesidir. %100 özdeş dizileri, ~%25 ise rastgele iki dizinin teorik beklenen benzerliğini ifade eder.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Biyolojide Yapay Zeka Dersi Vize Ödevi • Sude Birsen SAMANCI (03200321030) • Saf HTML5 / CSS3 / JavaScript
+    </footer>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+  <script defer src="src/app.js"></script>
+</body>
+</html>
